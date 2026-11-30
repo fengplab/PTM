@@ -1,0 +1,27 @@
+# Software for this project, provisioned with pixi (https://pixi.prefix.dev).
+# default env: Python + pridepy, used by bin/ scripts and baked into the
+#   Singularity recipe .singularity/recipes/ptm-python.def
+# test env:    default + pytest (pixi run test)
+[workspace]
+channels = ['conda-forge', 'bioconda']
+name = "ptm"
+platforms = ['linux-64', 'osx-arm64']
+version = "0.1.0"
+
+[tasks]
+fetch-manifest = { cmd = "python bin/fetch_manifest.py", description = "Step 0: list PRIDE files and sizes (metadata only)" }
+plan-batches = { cmd = "python bin/plan_batches.py", description = "Step 0: pack datasets into download batches under the BeeGFS budget" }
+make-samplesheet = { cmd = "python bin/make_samplesheet.py", description = "Build the step 1 samplesheet for a batch" }
+
+[dependencies]
+python = "==3.13.18"
+pridepy = "==0.0.16"
+
+[feature.test.dependencies]
+pytest = "==9.1.1"
+
+[feature.test.tasks]
+test = { cmd = "pytest -q tests/", description = "Run the unit tests" }
+
+[environments]
+test = ["test"]
