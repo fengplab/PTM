@@ -11,12 +11,16 @@
 #
 # No local files are needed: pixi.toml and pixi.lock are downloaded from the
 # public GitHub repository at a pinned commit and checked against SHA-256
-# checksums, so the image always matches that exact lock file. Build from any
-# directory:
-#   singularity build ptm-python_<version>.sif ptm-python.def
+# checksums, so the image always matches that exact lock file.
+#
+# Build and publish (maintainers; see `bash scripts/build_containers.sh --help`):
+#   bash scripts/build_containers.sh ptm-python
+# which runs wave -f .singularity/recipes/ptm-python.def --singularity --freeze
+#   --build-repo docker.io/bradlem9/ptm-python --await
 #
 # When pixi.toml or pixi.lock change, update PTM_PIXI_COMMIT and both checksums
-# below (git log -1 --format=%H -- pixi.toml pixi.lock; sha256sum pixi.toml pixi.lock).
+# below (git log -1 --format=%H -- pixi.toml pixi.lock; sha256sum pixi.toml pixi.lock),
+# then rebuild.
 #
 # Single stage on purpose: the build platform builds unprivileged (proot), where
 # copying files between stages (%files from <stage>) fails on chown. The
