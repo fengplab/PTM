@@ -24,8 +24,24 @@
 #     -h, --help        show this help
 #
 # Requirements (build): the wave CLI on PATH; TOWER_ACCESS_TOKEN set to a Seqera
-# Platform access token; Docker Hub credentials for NS stored in Seqera Platform.
-# Portable to bash 3.2 (macOS) and Linux.
+# Platform access token (free Cloud Basic account; 250 builds/hour with a token);
+# Docker Hub credentials for NS stored in Seqera Platform. Run from a clone of
+# the repository on the image build platform. Portable to bash 3.2 and Linux.
+#
+# When to rebuild (maintainers; external users never build):
+#   - after any change to a recipe in .singularity/recipes/;
+#   - after any change to pixi.toml or pixi.lock: first update PTM_PIXI_COMMIT
+#     and both PTM_PIXI_*_SHA256 values in each recipe that pins them (the
+#     commit must be pushed to GitHub), then rebuild those recipes.
+#   `--check` lists what is out of date: UP TO DATE, REBUILD (recipe changed
+#   since the recorded build), NOT BUILT, or STALE PIN (recipe pins outdated
+#   pixi files; builds are refused until the pins are updated).
+#
+# After a build:
+#   1. make the Docker Hub repository public if it is new;
+#   2. commit docs/containers.tsv;
+#   3. point the container line of each process that uses the image at the new
+#      oras:// URI, and update the image tables in docs/containers.md.
 set -euo pipefail
 
 NAMESPACE="docker.io/bradlem9"
