@@ -70,12 +70,18 @@ environment (Python 3.13.18, pridepy 0.0.16) from `pixi.lock`, for the
 processes that run Python. It is committed as documentation; the image is
 built on a separate platform and published to a container repository. Once
 published, DOWNLOAD_FILE and SUMMARISE_RAWMETA will reference it by tag or
-digest in place of the biocontainers above. To build it yourself, from the
-repository root:
+digest in place of the biocontainers above.
+
+The recipe needs no local files: it downloads `pixi.toml` and `pixi.lock` from
+this repository on GitHub at a pinned commit and checks their SHA-256
+checksums. Build it from any directory:
 
 ```bash
-singularity build ptm-python.sif .singularity/recipes/ptm-python.def
+singularity build ptm-python.sif ptm-python.def
 ```
+
+When `pixi.toml` or `pixi.lock` change, update the commit and both checksums
+in the recipe's `%post` section.
 
 ## Step 0: manifest and batch plan
 

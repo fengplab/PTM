@@ -9,8 +9,14 @@
 # image, never a local .sif. Until then the processes keep their current
 # biocontainers.
 #
-# Build from the repository root (the %files paths are relative to it):
-#   singularity build ptm-python_<version>.sif .singularity/recipes/ptm-python.def
+# No local files are needed: pixi.toml and pixi.lock are downloaded from the
+# public GitHub repository at a pinned commit and checked against SHA-256
+# checksums, so the image always matches that exact lock file. Build from any
+# directory:
+#   singularity build ptm-python_<version>.sif ptm-python.def
+#
+# When pixi.toml or pixi.lock change, update PTM_PIXI_COMMIT and both checksums
+# below (git log -1 --format=%H -- pixi.toml pixi.lock; sha256sum pixi.toml pixi.lock).
 #
 # Pattern: the two-stage build from the pixi-docker README
 # (https://github.com/prefix-dev/pixi-docker): pixi installs the locked
@@ -25,14 +31,31 @@ Bootstrap: docker
 From: ghcr.io/prefix-dev/pixi:0.85.0
 Stage: build
 
-%files
-    pixi.toml /opt/ptm/pixi.toml
-    pixi.lock /opt/ptm/pixi.lock
-
 %post -c /bin/bash
     # bash, not the default /bin/sh (dash on Ubuntu), so pipefail is available.
     set -euo pipefail
+
+    # Commit that last changed pixi.toml / pixi.lock on main, and their checksums.
+    PTM_PIXI_COMMIT=03a7ac677ce1fd7e44bf295eaeeca113a1f8ccc2
+    PTM_PIXI_TOML_SHA256=9d84dc6f5d64f36f801d76209a58e737a297b46e941c230632fbe5ab6007f3c1
+    PTM_PIXI_LOCK_SHA256=61ce91b97138c2ad48480ec64c854aca68b10af62870929288655bbed8ddc03f
+    PTM_RAW_BASE="https://raw.githubusercontent.com/fengplab/PTM/${PTM_PIXI_COMMIT}"
+
+    # curl and CA certificates for the download (build stage only; not copied
+    # into the final image).
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update
+    apt-get install -y --no-install-recommends curl ca-certificates
+    rm -rf /var/lib/apt/lists/*
+
+    mkdir -p /opt/ptm
     cd /opt/ptm
+    curl -fsSL -o pixi.toml "${PTM_RAW_BASE}/pixi.toml"
+    curl -fsSL -o pixi.lock "${PTM_RAW_BASE}/pixi.lock"
+    # Fail the build if either file differs from the pinned commit's content.
+    printf '%s  %s\n' "${PTM_PIXI_TOML_SHA256}" pixi.toml "${PTM_PIXI_LOCK_SHA256}" pixi.lock \
+        | sha256sum -c -
+
     # --locked: abort if pixi.lock does not match pixi.toml, so the image is
     # exactly the committed lock file.
     pixi install --locked -e default
@@ -61,6 +84,7 @@ Stage: final
 %labels
     org.opencontainers.image.title ptm-python
     org.opencontainers.image.source https://github.com/fengplab/PTM
+    org.opencontainers.image.revision 03a7ac677ce1fd7e44bf295eaeeca113a1f8ccc2
     python.version 3.13.18
     pridepy.version 0.0.16
     pixi.version 0.85.0
@@ -68,5 +92,6 @@ Stage: final
 
 %help
     Python 3.13.18 and pridepy 0.0.16 from the PTM repository's pixi.lock
-    (environment "default"), installed under /opt/ptm/.pixi/envs/default.
-    The lock file the image was built from is at /opt/ptm/pixi.lock.
+    (environment "default", commit 03a7ac677ce1fd7e44bf295eaeeca113a1f8ccc2),
+    installed under /opt/ptm/.pixi/envs/default. The lock file the image was
+    built from is at /opt/ptm/pixi.lock.
