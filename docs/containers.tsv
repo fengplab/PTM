@@ -1,1 +1,2 @@
 name	image	recipe_sha256	built_utc	wave_cli
+ptm-python	oras://docker.io/bradlem9/ptm-python:1c1d12cb2db674f7	d4bdf36a5008cc39ef8c63947e8e9f90ced4a80c69f4a4da0ba3c3ae22a55052	2026-11-30T16:36:37Z	1.10.0_a7f487c
