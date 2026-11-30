@@ -85,11 +85,24 @@ Downloads metadata only, no raw data.
 
 ## Step 1 (cluster): intake
 
-Downloads the RAW and SDRF files of one batch with pridepy over FTP (HTTPS to
-the PRIDE file server is refused from the cluster), checks each file's size and
-MD5 against the step 0 manifest, reads
-acquisition metadata from every RAW file (ThermoRawFileParser 1.4.5), and
+Downloads the RAW and SDRF files of one batch with pridepy over Aspera (the
+`ascp` client bundled with pridepy; TCP/UDP port 33001 must be open from the
+compute nodes), checks each file's size and MD5 against the step 0 manifest,
+reads acquisition metadata from every RAW file (ThermoRawFileParser 1.4.5), and
 publishes per-file and per-dataset acquisition tables to NFS.
+
+PRIDE's web API rejects bursts of requests, so downloads are paced:
+
+| Parameter | Default | Meaning |
+|-|-|-|
+| `max_downloads` | 4 | downloads running at once |
+| `download_protocol` | `aspera` | pridepy `-p` (`aspera`, `ftp`, `s3`, `globus`) |
+| `aspera_max_bandwidth` | `100M` | Aspera rate cap per download |
+| `download_stagger` | 1 | seconds between the first API requests of parallel downloads |
+| `download_retry_waits` | `[60, 120, 240, 480]` | seconds before each retry of a failed pridepy call |
+
+The `slurm` profile also submits at most one job per second. A file whose size
+or MD5 does not match the manifest fails at once (no retry).
 
 ```bash
 # make the samplesheet for a batch
