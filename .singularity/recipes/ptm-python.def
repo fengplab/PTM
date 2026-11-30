@@ -1,0 +1,72 @@
+# Singularity recipe: Python 3.13.18 + pridepy 0.0.16 from this repository's pixi.lock
+# (pixi environment "default"). For the Nextflow processes that run Python:
+# DOWNLOAD_FILE (pridepy + bin/verify_file.py) and SUMMARISE_RAWMETA
+# (bin/summarise_rawmeta.py). The bin/ scripts are not copied in: Nextflow puts
+# the repository's bin/ on PATH at run time.
+#
+# Documentation and rebuild only. The image is built on a separate platform and
+# published to a container repository; the pipeline references the published
+# image, never a local .sif. Until then the processes keep their current
+# biocontainers.
+#
+# Build from the repository root (the %files paths are relative to it):
+#   singularity build ptm-python_<version>.sif .singularity/recipes/ptm-python.def
+#
+# Pattern: the two-stage build from the pixi-docker README
+# (https://github.com/prefix-dev/pixi-docker): pixi installs the locked
+# environment in a build stage, and only that environment is copied into a
+# plain Ubuntu 24.04 image. The environment path must be identical in both
+# stages (conda prefixes are not relocatable after install).
+
+Bootstrap: docker
+# UNVERIFIED: tag not checked against ghcr.io (registry unreachable from the build
+# session). pixi-docker README: 0.x.y tags are based on ubuntu:noble (24.04).
+# Same pixi version (0.85.0) that produced pixi.lock.
+From: ghcr.io/prefix-dev/pixi:0.85.0
+Stage: build
+
+%files
+    pixi.toml /opt/ptm/pixi.toml
+    pixi.lock /opt/ptm/pixi.lock
+
+%post -c /bin/bash
+    # bash, not the default /bin/sh (dash on Ubuntu), so pipefail is available.
+    set -euo pipefail
+    cd /opt/ptm
+    # --locked: abort if pixi.lock does not match pixi.toml, so the image is
+    # exactly the committed lock file.
+    pixi install --locked -e default
+
+Bootstrap: docker
+# UNVERIFIED: tag not checked against Docker Hub (registry unreachable from the
+# build session). Matches the base of the pixi 0.85.0 image used above.
+From: ubuntu:24.04
+Stage: final
+
+%files from build
+    /opt/ptm/.pixi/envs/default /opt/ptm/.pixi/envs/default
+    /opt/ptm/pixi.toml /opt/ptm/pixi.toml
+    /opt/ptm/pixi.lock /opt/ptm/pixi.lock
+
+%environment
+    export PATH=/opt/ptm/.pixi/envs/default/bin:$PATH
+    export CONDA_PREFIX=/opt/ptm/.pixi/envs/default
+
+%test
+    set -eu
+    python3 --version
+    pridepy --version
+    python3 -c "import pridepy, requests, httpx, certifi"
+
+%labels
+    org.opencontainers.image.title ptm-python
+    org.opencontainers.image.source https://github.com/fengplab/PTM
+    python.version 3.13.18
+    pridepy.version 0.0.16
+    pixi.version 0.85.0
+    pixi.environment default
+
+%help
+    Python 3.13.18 and pridepy 0.0.16 from the PTM repository's pixi.lock
+    (environment "default"), installed under /opt/ptm/.pixi/envs/default.
+    The lock file the image was built from is at /opt/ptm/pixi.lock.

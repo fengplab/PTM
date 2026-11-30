@@ -55,6 +55,28 @@ pixi run test              # unit tests
 pixi task list             # fetch-manifest, plan-batches, make-samplesheet, test
 ```
 
+## Containers
+
+Every process runs in a pinned Singularity container.
+
+| Process | Container |
+|-|-|
+| DOWNLOAD_FILE | `quay.io/biocontainers/pridepy:0.0.16--pyhdfd78af_0` |
+| RAW_METADATA | `quay.io/biocontainers/thermorawfileparser:1.4.5--h05cac1d_1` |
+| SUMMARISE_RAWMETA | `quay.io/biocontainers/pyteomics:4.7.5--pyh7e72e81_0` |
+
+`.singularity/recipes/ptm-python.def` builds an image of the pixi `default`
+environment (Python 3.13.18, pridepy 0.0.16) from `pixi.lock`, for the
+processes that run Python. It is committed as documentation; the image is
+built on a separate platform and published to a container repository. Once
+published, DOWNLOAD_FILE and SUMMARISE_RAWMETA will reference it by tag or
+digest in place of the biocontainers above. To build it yourself, from the
+repository root:
+
+```bash
+singularity build ptm-python.sif .singularity/recipes/ptm-python.def
+```
+
 ## Step 0: manifest and batch plan
 
 ```bash
