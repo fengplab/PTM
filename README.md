@@ -27,6 +27,8 @@ modules/local/   Nextflow processes
 docs/            notes and decisions
 tests/           pytest tests on synthetic data
 nextflow.config  parameters and the `slurm` profile
+pixi.toml        software environments (pixi.lock pins every package)
+.singularity/recipes/  Singularity recipes (documentation; images are built elsewhere)
 ```
 
 ## Storage
@@ -38,18 +40,30 @@ nextflow.config  parameters and the `slurm` profile
   after the batch's results are published, to stay under the 5 TB BeeGFS cap.
 - Final tables and reports are copied (not linked) to the NFS publish directory.
 
-## Step 0 (laptop)
+## Software environment (pixi)
+
+Python and Bioconda tools are provisioned with [pixi](https://pixi.prefix.dev)
+from `pixi.toml` and the committed `pixi.lock` (linux-64 and osx-arm64).
+
+- `default` environment: Python 3.13.18 and pridepy 0.0.16, used by the
+  scripts in `bin/` and baked into `.singularity/recipes/ptm-python.def`.
+- `test` environment: `default` plus pytest 9.1.1.
 
 ```bash
-conda env create -f environment.yml   # once
-conda activate ptm
-python3 bin/fetch_manifest.py --accessions assets/accessions.txt --outdir step0
-python3 bin/plan_batches.py --summary step0/dataset_summary.tsv \
-    --manifest step0/manifest.tsv --available-tb <free TB> --outdir step0/plan
-python3 -m pytest -q tests/
+pixi install --locked      # once, from the repository directory
+pixi run test              # unit tests
+pixi task list             # fetch-manifest, plan-batches, make-samplesheet, test
 ```
 
-Standard-library Python 3 only. Downloads metadata only, no raw data.
+## Step 0: manifest and batch plan
+
+```bash
+pixi run fetch-manifest --accessions assets/accessions.txt --outdir step0
+pixi run plan-batches --summary step0/dataset_summary.tsv \
+    --manifest step0/manifest.tsv --available-tb <free TB> --outdir step0/plan
+```
+
+Downloads metadata only, no raw data.
 
 ## Step 1 (cluster): intake
 
@@ -60,8 +74,8 @@ acquisition metadata from every RAW file (ThermoRawFileParser 1.4.5), and
 publishes per-file and per-dataset acquisition tables to NFS.
 
 ```bash
-# laptop or cluster: make the samplesheet for a batch
-python3 bin/make_samplesheet.py --manifest step0/manifest.tsv \
+# make the samplesheet for a batch
+pixi run make-samplesheet --manifest step0/manifest.tsv \
     --summary step0/dataset_summary.tsv --accessions PXD059089 --out pilot.csv
 # cluster, from the BeeGFS project directory
 mkdir -p logs          # once: Slurm does not create the --output directory
