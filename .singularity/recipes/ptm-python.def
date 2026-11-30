@@ -18,18 +18,17 @@
 # When pixi.toml or pixi.lock change, update PTM_PIXI_COMMIT and both checksums
 # below (git log -1 --format=%H -- pixi.toml pixi.lock; sha256sum pixi.toml pixi.lock).
 #
-# Pattern: the two-stage build from the pixi-docker README
-# (https://github.com/prefix-dev/pixi-docker): pixi installs the locked
-# environment in a build stage, and only that environment is copied into a
-# plain Ubuntu 24.04 image. The environment path must be identical in both
-# stages (conda prefixes are not relocatable after install).
+# Single stage on purpose: the build platform builds unprivileged (proot), where
+# copying files between stages (%files from <stage>) fails on chown. The
+# environment is installed directly in the pixi base image instead. The image
+# therefore also contains the pixi binary and curl; pixi's download cache is
+# removed at the end of %post to keep it small.
 
 Bootstrap: docker
-# UNVERIFIED: tag not checked against ghcr.io (registry unreachable from the build
-# session). pixi-docker README: 0.x.y tags are based on ubuntu:noble (24.04).
+# UNVERIFIED: tag not checked against ghcr.io from the build session. The user's
+# build log shows ghcr.io/prefix-dev/pixi:0.85.0 resolving to Ubuntu noble.
 # Same pixi version (0.85.0) that produced pixi.lock.
 From: ghcr.io/prefix-dev/pixi:0.85.0
-Stage: build
 
 %post -c /bin/bash
     # bash, not the default /bin/sh (dash on Ubuntu), so pipefail is available.
@@ -41,8 +40,9 @@ Stage: build
     PTM_PIXI_LOCK_SHA256=61ce91b97138c2ad48480ec64c854aca68b10af62870929288655bbed8ddc03f
     PTM_RAW_BASE="https://raw.githubusercontent.com/fengplab/PTM/${PTM_PIXI_COMMIT}"
 
-    # curl and CA certificates for the download (build stage only; not copied
-    # into the final image).
+    # curl for the download (ca-certificates is already in the base image).
+    # Unprivileged builds print "chown to _apt ... failed" warnings here; they
+    # are harmless.
     export DEBIAN_FRONTEND=noninteractive
     apt-get update
     apt-get install -y --no-install-recommends curl ca-certificates
@@ -60,16 +60,9 @@ Stage: build
     # exactly the committed lock file.
     pixi install --locked -e default
 
-Bootstrap: docker
-# UNVERIFIED: tag not checked against Docker Hub (registry unreachable from the
-# build session). Matches the base of the pixi 0.85.0 image used above.
-From: ubuntu:24.04
-Stage: final
-
-%files from build
-    /opt/ptm/.pixi/envs/default /opt/ptm/.pixi/envs/default
-    /opt/ptm/pixi.toml /opt/ptm/pixi.toml
-    /opt/ptm/pixi.lock /opt/ptm/pixi.lock
+    # Remove pixi's package download cache; the installed environment does not
+    # need it.
+    pixi clean cache --yes
 
 %environment
     export PATH=/opt/ptm/.pixi/envs/default/bin:$PATH
