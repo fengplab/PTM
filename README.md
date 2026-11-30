@@ -13,8 +13,9 @@ committed).
 
 | Step | What | State |
 |-|-|-|
-| 0 | `bin/fetch_manifest.py`, `bin/plan_batches.py`: list PRIDE files, plan download batches under the BeeGFS budget | written, unit-tested on mocked data; not yet run against PRIDE |
-| 1+ | download, raw→mzML, search, FDR, target filtering, report (Nextflow) | not started; plan agreed, code pending |
+| 0 | `bin/fetch_manifest.py`, `bin/plan_batches.py`: list PRIDE files, plan download batches under the BeeGFS budget | run by the user; 9 datasets, 1.195 TB raw |
+| 1 | intake: download (pridepy), MD5 check, acquisition metadata (Nextflow) | written and stub-tested; PXD059089 pilot pending |
+| 2+ | search, FDR, target filtering, report | not started |
 
 ## Layout
 
@@ -63,8 +64,13 @@ publishes per-file and per-dataset acquisition tables to NFS.
 python3 bin/make_samplesheet.py --manifest step0/manifest.tsv \
     --summary step0/dataset_summary.tsv --accessions PXD059089 --out pilot.csv
 # cluster, from the BeeGFS project directory
+mkdir -p logs          # once: Slurm does not create the --output directory
 sbatch run_slurm.sh pilot.csv pilot
 ```
+
+Logs: the head job's stdout and stderr go to `logs/ptm_nf_<job id>.log` and
+the Nextflow log to `logs/nextflow_<batch>.log`, both on BeeGFS. Per-task logs
+stay in each task's work directory (`.command.log`, `.command.err`).
 
 Outputs on NFS under `<publish_dir>/step1/<batch>/`: `rawfile_acquisition.tsv`,
 `dataset_acquisition.tsv`, `<accession>/sdrf/`, `pipeline_info/`.
@@ -76,3 +82,25 @@ Stub test (no containers, no Slurm):
 nextflow run main.nf -profile test -stub-run \
     --samplesheet tests/data/stub_samplesheet.csv --publish_dir /tmp/ptm_stub --batch stub
 ```
+
+## Running on another Slurm cluster
+
+The Slurm settings in this repository are written for the authors' cluster.
+Before running elsewhere, check and adapt them to your site:
+
+- **Wall time:** no job or process sets a time limit, because the authors'
+  cluster has none by default. If your cluster requires one, add `-t/--time`
+  to `run_slurm.sh` and a `time` setting to the processes in `nextflow.config`
+  (or a profile of your own) that fits your queue limits.
+- **Partition:** `defq` is used in `run_slurm.sh` (`#SBATCH --partition`) and
+  in the `slurm` profile (`process.queue`). Change both to a partition you can
+  use.
+- **CPU and memory requests:** set per process in `nextflow.config`
+  (`withName:` blocks) and for the head job in `run_slurm.sh`. Check them
+  against your nodes and any per-job limits.
+- **Mail user:** `run_slurm.sh` sends job-end mail to the authors
+  (`#SBATCH --mail-user`). Replace it with your address or remove the
+  `--mail-user` and `--mail-type` lines.
+- **Modules and containers:** `module load nextflow singularity` assumes
+  environment modules named this way; adjust to how your site provides
+  Nextflow 25.10.2 and Singularity.
