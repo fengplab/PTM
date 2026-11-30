@@ -58,20 +58,20 @@ pixi task list             # fetch-manifest, plan-batches, make-samplesheet, tes
 
 ## Containers
 
-Every process runs in a pinned Singularity container.
+Every process runs in a pinned Singularity container, pulled automatically
+when the pipeline runs; nothing needs to be built.
 
 | Process | Container |
 |-|-|
-| DOWNLOAD_FILE | `quay.io/biocontainers/pridepy:0.0.16--pyhdfd78af_0` |
+| DOWNLOAD_FILE | `ptm-python` (`oras://docker.io/bradlem9/ptm-python:1c1d12cb2db674f7`) |
 | RAW_METADATA | `quay.io/biocontainers/thermorawfileparser:1.4.5--h05cac1d_1` |
-| SUMMARISE_RAWMETA | `quay.io/biocontainers/pyteomics:4.7.5--pyh7e72e81_0` |
+| SUMMARISE_RAWMETA | `ptm-python` (`oras://docker.io/bradlem9/ptm-python:1c1d12cb2db674f7`) |
 
-Images are pulled automatically when the pipeline runs; nothing needs to be
-built. Images made for this pipeline are published as public ORAS artifacts on
-Docker Hub and referenced as `oras://docker.io/bradlem9/<name>:<tag>`; see
-[docs/containers.md](docs/containers.md) for the list. `ptm-python` (Python
-3.13.18 and pridepy 0.0.16, for DOWNLOAD_FILE and SUMMARISE_RAWMETA) is not yet
-published; until it is, those processes use the biocontainers above.
+`ptm-python` (Python 3.13.18 and pridepy 0.0.16) is made for this pipeline and
+published as a public ORAS artifact on Docker Hub. Processes look up its
+address by name in `docs/containers.tsv` when the run starts, and the run stops
+before any task if a needed image is not listed there. See
+[docs/containers.md](docs/containers.md).
 
 ## Step 0: manifest and batch plan
 
@@ -112,7 +112,8 @@ Stub test (no containers, no Slurm):
 
 ```bash
 nextflow run main.nf -profile test -stub-run \
-    --samplesheet tests/data/stub_samplesheet.csv --publish_dir /tmp/ptm_stub --batch stub
+    --samplesheet tests/data/stub_samplesheet.csv --publish_dir /tmp/ptm_stub --batch stub \
+    --containers_tsv tests/data/containers.tsv
 ```
 
 ## Running on another Slurm cluster
