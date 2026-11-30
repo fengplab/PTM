@@ -2,8 +2,9 @@
 // Fails if any RAW file in the samplesheet lacks metadata or has no MS2 scans.
 process SUMMARISE_RAWMETA {
     tag "${params.batch}"
-    // UNVERIFIED: see DOWNLOAD_FILE (same image, used for Python 3 only).
-    container 'quay.io/biocontainers/pyteomics:4.7.5--pyh7e72e81_0'
+    // ptm-python image (Python 3.13.18; summarise_rawmeta.py uses the standard
+    // library only), URI from docs/containers.tsv via params.containers.
+    container params.containers['ptm-python']
 
     publishDir "${params.publish_dir}/step1/${params.batch}", mode: 'copy', pattern: '*.tsv'
 

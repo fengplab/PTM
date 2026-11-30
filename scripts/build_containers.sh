@@ -39,9 +39,9 @@
 #
 # After a build:
 #   1. make the Docker Hub repository public if it is new;
-#   2. commit docs/containers.tsv;
-#   3. point the container line of each process that uses the image at the new
-#      oras:// URI, and update the image tables in docs/containers.md.
+#   2. commit docs/containers.tsv: processes read their image from it by name
+#      (params.containers in nextflow.config), so no module needs editing;
+#   3. update the image tables in README.md and docs/containers.md.
 set -euo pipefail
 
 NAMESPACE="docker.io/bradlem9"
@@ -212,4 +212,4 @@ if [ -n "$failed" ]; then
     echo "FAILED:$failed"
     exit 1
 fi
-echo "Next: update the container line of every process using these images, and commit $RECORD."
+echo "Next: commit $RECORD (processes read their image from it) and update the image tables in README.md and docs/containers.md."

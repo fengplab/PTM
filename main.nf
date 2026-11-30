@@ -8,6 +8,14 @@ include { RAW_METADATA      } from './modules/local/raw_metadata'
 include { SUMMARISE_RAWMETA } from './modules/local/summarise_rawmeta'
 
 workflow {
+    // Images from docs/containers.tsv that processes in this workflow use. A name
+    // missing from the TSV would leave `container` null and run the task outside
+    // Singularity without any error, so stop before any task starts.
+    def required_containers = ['ptm-python']
+    def missing_containers = required_containers.findAll { n -> !params.containers[n] }
+    if (missing_containers) {
+        error "No published image for ${missing_containers} in ${params.containers_tsv} (build and record it with scripts/build_containers.sh)"
+    }
     if (!params.samplesheet) {
         error "Missing --samplesheet (make it with bin/make_samplesheet.py)"
     }

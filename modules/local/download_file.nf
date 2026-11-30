@@ -10,9 +10,9 @@
 // are never published. SDRF files are published to NFS.
 process DOWNLOAD_FILE {
     tag "${meta.accession}/${meta.file_name}"
-    // UNVERIFIED: tag derived from the bioconda build string (pridepy 0.0.16,
-    // build pyhdfd78af_0, noarch); quay.io was unreachable from the build session.
-    container 'quay.io/biocontainers/pridepy:0.0.16--pyhdfd78af_0'
+    // ptm-python image (Python 3.13.18 + pridepy 0.0.16 from pixi.lock), URI from
+    // docs/containers.tsv via params.containers (see nextflow.config).
+    container params.containers['ptm-python']
     maxForks params.max_downloads
 
     publishDir "${params.publish_dir}/step1/${params.batch}/${meta.accession}/sdrf",
