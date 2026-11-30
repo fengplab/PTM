@@ -28,8 +28,8 @@ docs/            notes and decisions
 tests/           pytest tests on synthetic data
 nextflow.config  parameters and the `slurm` profile
 pixi.toml        software environments (pixi.lock pins every package)
-.singularity/recipes/  Singularity recipes (images built with scripts/build_containers.sh)
-scripts/         one-off setup scripts (container builds)
+.singularity/recipes/  Singularity recipes of the published images (for reference)
+scripts/         maintainer scripts
 ```
 
 ## Storage
@@ -66,23 +66,12 @@ Every process runs in a pinned Singularity container.
 | RAW_METADATA | `quay.io/biocontainers/thermorawfileparser:1.4.5--h05cac1d_1` |
 | SUMMARISE_RAWMETA | `quay.io/biocontainers/pyteomics:4.7.5--pyh7e72e81_0` |
 
-`.singularity/recipes/ptm-python.def` builds an image of the pixi `default`
-environment (Python 3.13.18, pridepy 0.0.16) from `pixi.lock`, for the
-processes that run Python. Images are built with Wave and published as public
-ORAS artifacts on Docker Hub by `scripts/build_containers.sh`; once published,
-DOWNLOAD_FILE and SUMMARISE_RAWMETA will reference the `oras://` URI in place
-of the biocontainers above. See [docs/containers.md](docs/containers.md) for
-how to build, when to rebuild, and the record of published images.
-
-```bash
-bash scripts/build_containers.sh --check        # which images need a rebuild
-bash scripts/build_containers.sh ptm-python     # build selected recipes
-```
-
-The recipe needs no local files: it downloads `pixi.toml` and `pixi.lock` from
-this repository on GitHub at a pinned commit and checks their SHA-256
-checksums. When `pixi.toml` or `pixi.lock` change, update the commit and both
-checksums in the recipe's `%post` section, then rebuild.
+Images are pulled automatically when the pipeline runs; nothing needs to be
+built. Images made for this pipeline are published as public ORAS artifacts on
+Docker Hub and referenced as `oras://docker.io/bradlem9/<name>:<tag>`; see
+[docs/containers.md](docs/containers.md) for the list. `ptm-python` (Python
+3.13.18 and pridepy 0.0.16, for DOWNLOAD_FILE and SUMMARISE_RAWMETA) is not yet
+published; until it is, those processes use the biocontainers above.
 
 ## Step 0: manifest and batch plan
 
