@@ -28,7 +28,8 @@ docs/            notes and decisions
 tests/           pytest tests on synthetic data
 nextflow.config  parameters and the `slurm` profile
 pixi.toml        software environments (pixi.lock pins every package)
-.singularity/recipes/  Singularity recipes (documentation; images are built elsewhere)
+.singularity/recipes/  Singularity recipes (images built with scripts/build_containers.sh)
+scripts/         one-off setup scripts (container builds)
 ```
 
 ## Storage
@@ -67,21 +68,21 @@ Every process runs in a pinned Singularity container.
 
 `.singularity/recipes/ptm-python.def` builds an image of the pixi `default`
 environment (Python 3.13.18, pridepy 0.0.16) from `pixi.lock`, for the
-processes that run Python. It is committed as documentation; the image is
-built on a separate platform and published to a container repository. Once
-published, DOWNLOAD_FILE and SUMMARISE_RAWMETA will reference it by tag or
-digest in place of the biocontainers above.
+processes that run Python. Images are built with Wave and published as public
+ORAS artifacts on Docker Hub by `scripts/build_containers.sh`; once published,
+DOWNLOAD_FILE and SUMMARISE_RAWMETA will reference the `oras://` URI in place
+of the biocontainers above. See [docs/containers.md](docs/containers.md) for
+how to build, when to rebuild, and the record of published images.
+
+```bash
+bash scripts/build_containers.sh --check        # which images need a rebuild
+bash scripts/build_containers.sh ptm-python     # build selected recipes
+```
 
 The recipe needs no local files: it downloads `pixi.toml` and `pixi.lock` from
 this repository on GitHub at a pinned commit and checks their SHA-256
-checksums. Build it from any directory:
-
-```bash
-singularity build ptm-python.sif ptm-python.def
-```
-
-When `pixi.toml` or `pixi.lock` change, update the commit and both checksums
-in the recipe's `%post` section.
+checksums. When `pixi.toml` or `pixi.lock` change, update the commit and both
+checksums in the recipe's `%post` section, then rebuild.
 
 ## Step 0: manifest and batch plan
 
