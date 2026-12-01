@@ -3,9 +3,9 @@
 // metadata from every RAW file, and summarise it per dataset. The per-dataset
 // acquisition table decides the search parameters of the next step.
 
-include { DOWNLOAD_FILE     } from './modules/local/download_file'
-include { RAW_METADATA      } from './modules/local/raw_metadata'
-include { SUMMARISE_RAWMETA } from './modules/local/summarise_rawmeta'
+include { DOWNLOAD_ACCESSION } from './modules/local/download_accession'
+include { RAW_METADATA       } from './modules/local/raw_metadata'
+include { SUMMARISE_RAWMETA  } from './modules/local/summarise_rawmeta'
 
 workflow {
     // Images from docs/containers.tsv that processes in this workflow use. A name
@@ -74,9 +74,31 @@ workflow {
             keys.size()
         }
 
-    DOWNLOAD_FILE(ch_rows)
+    // One download task per accession: a single pridepy call (and a single PRIDE
+    // file listing) for all of its files. Rows are sorted by file name so the
+    // task input, and therefore its -resume hash, does not depend on row order.
+    ch_by_accession = ch_rows
+        .map { meta, _url -> [meta.accession, meta] }
+        .groupTuple()
+        .map { accession, metas -> [accession, metas.sort { m -> m.file_name }] }
+    DOWNLOAD_ACCESSION(ch_by_accession)
 
-    ch_raw = DOWNLOAD_FILE.out.file.filter { meta, _f -> meta.kind == 'raw' }
+    // Back to one item per file, matched to its samplesheet row by exact file
+    // name (never by glob order). Every row must have exactly one file.
+    ch_files = DOWNLOAD_ACCESSION.out.files.flatMap { accession, metas, files ->
+        def by_name = (files instanceof List ? files : [files]).collectEntries { f -> [(f.name): f] }
+        if (by_name.size() != metas.size()) {
+            error "${accession}: ${metas.size()} files requested but ${by_name.size()} returned"
+        }
+        metas.collect { m ->
+            if (!by_name.containsKey(m.file_name)) {
+                error "${accession}: ${m.file_name} missing from the download output"
+            }
+            [m, by_name[m.file_name]]
+        }
+    }
+
+    ch_raw = ch_files.filter { meta, _f -> meta.kind == 'raw' }
     RAW_METADATA(ch_raw)
 
     ch_json = RAW_METADATA.out.json
@@ -85,7 +107,7 @@ workflow {
         .collect()
     SUMMARISE_RAWMETA(ch_samplesheet, ch_json)
 
-    DOWNLOAD_FILE.out.versions
+    DOWNLOAD_ACCESSION.out.versions
         .mix(RAW_METADATA.out.versions, SUMMARISE_RAWMETA.out.versions)
         .map { f -> f.text.trim() + '\n' }
         .unique()

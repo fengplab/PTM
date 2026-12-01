@@ -63,7 +63,7 @@ when the pipeline runs; nothing needs to be built.
 
 | Process | Container |
 |-|-|
-| DOWNLOAD_FILE | `ptm-python` (`oras://docker.io/bradlem9/ptm-python:1c1d12cb2db674f7`) |
+| DOWNLOAD_ACCESSION | `ptm-python` (`oras://docker.io/bradlem9/ptm-python:1c1d12cb2db674f7`) |
 | RAW_METADATA | `quay.io/biocontainers/thermorawfileparser:1.4.5--h05cac1d_1` |
 | SUMMARISE_RAWMETA | `ptm-python` (`oras://docker.io/bradlem9/ptm-python:1c1d12cb2db674f7`) |
 
@@ -91,15 +91,18 @@ compute nodes), checks each file's size and MD5 against the step 0 manifest,
 reads acquisition metadata from every RAW file (ThermoRawFileParser 1.4.5), and
 publishes per-file and per-dataset acquisition tables to NFS.
 
-PRIDE's web API rejects bursts of requests, so downloads are paced:
+Each accession is downloaded by one task with a single
+`pridepy download-files-by-list` call, so PRIDE's web API is asked for the
+file list once per accession rather than once per file. PRIDE rejects bursts
+of requests, so downloads are also paced:
 
 | Parameter | Default | Meaning |
 |-|-|-|
-| `max_downloads` | 4 | downloads running at once |
+| `max_downloads` | 1 | accessions downloaded at once |
 | `download_protocol` | `aspera` | pridepy `-p` (`aspera`, `ftp`, `s3`, `globus`) |
 | `aspera_max_bandwidth` | `100M` | Aspera rate cap per download |
-| `download_stagger` | 1 | seconds between the first API requests of parallel downloads |
-| `download_retry_waits` | `[60, 120, 240, 480]` | seconds before each retry of a failed pridepy call |
+| `download_stagger` | 1 | seconds between the first API requests of accessions downloaded at once |
+| `download_retry_waits` | `[60, 120, 240, 480]` | seconds before each retry of a failed pridepy call (files already downloaded are kept) |
 
 The `slurm` profile also submits at most one job per second. A file whose size
 or MD5 does not match the manifest fails at once (no retry).
