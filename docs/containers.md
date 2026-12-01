@@ -10,7 +10,7 @@ account with any container service.
 
 | Process | Image |
 |-|-|
-| DOWNLOAD_FILE | `ptm-python` |
+| DOWNLOAD_ACCESSION | `ptm-python` |
 | RAW_METADATA | `quay.io/biocontainers/thermorawfileparser:1.4.5--h05cac1d_1` |
 | SUMMARISE_RAWMETA | `ptm-python` |
 
@@ -27,7 +27,7 @@ missing.
 
 | Name | Contents | Used by | Image |
 |-|-|-|-|
-| `ptm-python` | Python 3.13.18, pridepy 0.0.16 (`pixi.lock`, environment `default`) | DOWNLOAD_FILE, SUMMARISE_RAWMETA | `oras://docker.io/bradlem9/ptm-python:1c1d12cb2db674f7` |
+| `ptm-python` | Python 3.13.18, pridepy 0.0.16 (`pixi.lock`, environment `default`) | DOWNLOAD_ACCESSION, SUMMARISE_RAWMETA | `oras://docker.io/bradlem9/ptm-python:1c1d12cb2db674f7` |
 
 The recipe each image was built from is in `.singularity/recipes/<name>.def`.
 
