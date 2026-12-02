@@ -1,9 +1,19 @@
 // Read acquisition metadata from one Thermo RAW file with ThermoRawFileParser 1.4.5.
 // Flags checked against the v1.4.5 source (MainClass.cs):
-//   main mode : -i input, -o output dir, -f 4 = no spectra output (default would
-//               be MGF when -m is given), -m 0 = JSON metadata, -c metadata file
-//   query     : -i input, -n scan range, -b output file (written as <stem>.json)
-// Out-of-range scan numbers in -n only produce warnings (ProxiSpectrumReader.cs).
+//   metadata : -i input, -o output dir, -f 4 = no spectra output (default would
+//              be MGF when -m is given), -m 0 = JSON metadata, -c metadata file
+//   filters  : -f 1 = mzML, -L 2- = MS levels 2 and above, -s = write to stdout
+//              (implies silent logging)
+// The MS2/MS3 filter strings (mzML cvParam MS:1000512, one per spectrum) give the
+// mass analyzer (FTMS/ITMS), activation and SPS-MS3, which the metadata JSON does
+// not. They are taken from the mzML stream and reduced to counts of distinct
+// patterns (decimal numbers such as precursor m/z, energies and ranges removed),
+// so no mzML file is written.
+// The `query` subcommand is not used: in 1.4.5 (and upstream master) it reads
+// isolationWidth.Value without a null check (Query/ProxiSpectrumReader.cs), and
+// crashed with "Nullable object must have a value" on a PXD059089 file whose
+// scans lack the "MS2 Isolation Width:" trailer. The mzML writer guards this
+// case (MzMlSpectrumWriter.cs).
 process RAW_METADATA {
     tag "${meta.accession}/${meta.file_name}"
     // UNVERIFIED: tag derived from the bioconda build string (thermorawfileparser
@@ -15,16 +25,24 @@ process RAW_METADATA {
     tuple val(meta), path(raw)
 
     output:
-    tuple val(meta), path("${meta.accession}__${meta.stem}.metadata.json"), path("${meta.accession}__${meta.stem}.query.json"), emit: json
+    tuple val(meta), path("${meta.accession}__${meta.stem}.metadata.json"), path("${meta.accession}__${meta.stem}.filters.txt"), emit: json
     path "versions.yml", emit: versions
 
     script:
     def prefix = "${meta.accession}__${meta.stem}"
     """
     ThermoRawFileParser.sh -i '${raw}' -o . -f 4 -m 0 -c '${prefix}.metadata.json'
-    ThermoRawFileParser.sh query -i '${raw}' -n '${params.query_scans}' -b '${prefix}.query.json'
     test -s '${prefix}.metadata.json'
-    test -s '${prefix}.query.json'
+
+    # One line per distinct filter-string pattern: "<count> <pattern>".
+    ThermoRawFileParser.sh -i '${raw}' -f 1 -L 2- -s \\
+        | sed -n '/accession="MS:1000512"/s/.*value="\\([^"]*\\)".*/\\1/p' \\
+        | sed -E 's/[0-9]+\\.[0-9]+//g' \\
+        | sort | uniq -c > '${prefix}.filters.txt'
+    if [ ! -s '${prefix}.filters.txt' ]; then
+        echo "No MS2/MS3 filter strings in ${meta.file_name}" >&2
+        exit 1
+    fi
 
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
@@ -41,10 +59,7 @@ process RAW_METADATA {
                {"accession":"PRIDE:0000482","cvLabel":"PRIDE","name":"Number of MS2 spectra","value":"100"}],
      "ScanSettings":[{"accession":"MS:1000422","cvLabel":"MS","name":"beam-type collision-induced dissociation","value":"HCD"}]}
     EOF
-    cat > '${prefix}.query.json' <<'EOF'
-    [{"mzs":[],"intensities":[],"attributes":[{"accession":"MS:1000511","name":"ms level","value":"2"},
-     {"accession":"MS:1000512","name":"filter string","value":"FTMS + c NSI d Full ms2 500.00@hcd38.00 [110.00-2000.00]"}]}]
-    EOF
+    printf '%7d %s\\n' 100 'FTMS + c NSI d Full ms2 @hcd [-]' > '${prefix}.filters.txt'
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":
         thermorawfileparser: stub
