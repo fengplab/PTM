@@ -1,0 +1,5 @@
+Spectrum	Spectrum File	Peptide	Modified Peptide	Charge	Expectation	Hyperscore	Probability	Protein Start	Protein End	Assigned Modifications	STY:79.9663	Gene	Mapped Genes	Protein
+stub_A.00101.00101.2	x.pepXML	SYTDNR		2	1e-4	30	0.99	1	1	N-term(304.2071)		NAMPT		sp
+stub_A.00102.00102.2	x.pepXML	LLNQSPEDCK		2	1e-4	30	0.99	1	1	N-term(304.2071), 4Q(0.9840), 9C(57.0215), 10K(304.2071)		NAMPT	OTHER	sp
+stub_A.00103.00103.2	x.pepXML	MSTAEK		2	1e-4	30	0.99	1	1	N-term(42.0106), 6K(42.0106)		HPRT1		sp
+stub_B.00104.00104.2	x.pepXML	GSYTDNR		2	1e-4	30	0.99	1	1	N-term(304.2071)		OTHER		sp

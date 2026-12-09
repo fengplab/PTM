@@ -76,4 +76,6 @@ tests/out/
 /stub_publish/
 # step 0 manifest output when run from the project directory
 /step0/
+# search database built by MAKE_FASTA (storeDir under project_dir)
+/resources/
 .pytest_cache/

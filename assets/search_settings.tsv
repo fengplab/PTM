@@ -1,0 +1,2 @@
+accession	label	alkylation	enzyme	template	source
+PXD059089	TMTpro	carbamidomethyl	trypsin	TMT16-MS3	PRIDE project record (TMTpro 16plex; iodoacetamide-derivatised residues; LysC then trypsin; RTS-MS3). The community SDRF's label column says label free, which conflicts with this record and the TMT01_* file names.
