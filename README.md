@@ -4,18 +4,19 @@ Re-analysis of public PRIDE proteomics datasets (human brain tissue and
 AD patient fibroblasts) for modifications on NAD/nucleotide
 phosphoribosyltransferases and NAD-synthesis enzymes.
 
-Modifications of interest: deamidation, methylation, acetylation,
-phosphoribosylation (+212.0086 Da) and ADP-ribosylation (+541.0611 Da).
-Search engine: MSFragger/FragPipe (licence key supplied by the user, never
-committed).
+Modifications searched: deamidation, methylation (mono-, di-, tri-),
+acetylation, phosphorylation, phosphoribosylation (+212.0086 Da) and
+ubiquitination (GlyGly remnant); see `conf/search_mods.tsv`.
+Search engine: MSFragger/FragPipe (licence keys supplied by each user as
+Nextflow secrets, never committed).
 
 ## Status
 
 | Step | What | State |
 |-|-|-|
 | 0 | `bin/fetch_manifest.py`, `bin/plan_batches.py`: list PRIDE files, plan download batches under the BeeGFS budget | run by the user; 9 datasets, 1.195 TB raw |
-| 1 | intake: download (pridepy), MD5 check, acquisition metadata (Nextflow) | written and stub-tested; PXD059089 pilot pending |
-| 2+ | search, FDR, target filtering, report | not started |
+| 1 | intake: download (pridepy), MD5 check, acquisition metadata (Nextflow) | PXD059089 pilot run by the user |
+| 2 | search database, FragPipe searches (1% FDR), target-gene site report | written and stub-tested; pilot not yet run |
 
 ## Layout
 
@@ -66,6 +67,8 @@ when the pipeline runs; nothing needs to be built.
 | DOWNLOAD_ACCESSION | `ptm-python` (`oras://docker.io/bradlem9/ptm-python:1c1d12cb2db674f7`) |
 | RAW_METADATA | `quay.io/biocontainers/thermorawfileparser:1.4.5--h05cac1d_1` |
 | SUMMARISE_RAWMETA | `ptm-python` (`oras://docker.io/bradlem9/ptm-python:1c1d12cb2db674f7`) |
+| MAKE_FASTA, FRAGPIPE_SEARCH | `quay.io/biocontainers/fragpipe:24.0--hdfd78af_2` (FragPipe 24.0, MSFragger 4.4.1, Philosopher 5.1.3) |
+| TARGET_REPORT | `ptm-python` (`oras://docker.io/bradlem9/ptm-python:1c1d12cb2db674f7`) |
 
 `ptm-python` (Python 3.13.18 and pridepy 0.0.16) is made for this pipeline and
 published as a public ORAS artifact on Docker Hub. Processes look up its
@@ -124,12 +127,78 @@ Outputs on NFS under `<publish_dir>/step1/<batch>/`: `rawfile_acquisition.tsv`,
 `dataset_acquisition.tsv`, `<accession>/sdrf/`, `pipeline_info/`.
 RAW files stay in `work_<batch>/` on BeeGFS until the batch is finished.
 
-Stub test (no containers, no Slurm):
+## Step 2 (cluster): search and target report
+
+Runs in the same pipeline as step 1, after the acquisition tables; with
+`-resume`, a batch whose step 1 has finished goes straight to the searches.
+
+1. **Search database** (`MAKE_FASTA`, once per project): the UniProt human
+   reference proteome (`proteome_id`, UP000005640), Swiss-Prot reviewed
+   canonical sequences only, plus common contaminants and reversed decoys,
+   built with `philosopher database`. Stored in
+   `<project_dir>/resources/fasta/` and reused by every later run and batch,
+   so all datasets are searched against the same release. The UniProt release,
+   download time and entry counts are in `*_fasta_info.tsv` (also on NFS under
+   `<publish_dir>/resources/fasta/`). The task fails if the entry count differs
+   from UniProt's or a target gene symbol is missing.
+2. **Searches** (`FRAGPIPE_SEARCH`, FragPipe 24.0 headless): every dataset is
+   searched twice, once per entry of `searches`, with all its RAW files in one
+   search and 1% FDR at PSM, peptide and protein level (Percolator,
+   ProteinProphet, Philosopher), and PTMProphet localisation. The FragPipe
+   workflow is generated inside the task from FragPipe's own template
+   (`bin/make_fragpipe_workflow.py`):
+   - modifications from `conf/search_mods.tsv`;
+   - label, alkylation, enzyme and template per dataset from
+     `assets/search_settings.tsv` (a dataset without a row stops the run);
+   - fragment tolerance from the MS2 analyser measured in step 1
+     (ion trap 0.6 Da, Orbitrap 20 ppm).
+   No quantification is run.
+3. **Target report** (`TARGET_REPORT`): modification sites on the genes in
+   `assets/target_genes.tsv`, with PSM counts, best scores, localisation and
+   caveat flags. Nothing is filtered on score or localisation.
+
+| Parameter | Default | Meaning |
+|-|-|-|
+| `proteome_id` | `UP000005640` | UniProt proteome for the search database |
+| `searches` | `['common', 'phospho']` | searches per dataset (names in `conf/search_mods.tsv`) |
+| `search_missed_cleavages` | 3 | trypsin missed cleavages (a modified K is not cleaved) |
+| `search_max_mods` | 5 | variable modifications per peptide, TMT tags included |
+| `search_max_combinations` | 5000 | MSFragger modified forms per peptide |
+| `search_db_slices` | 1 | MSFragger database slices; raise if a search runs out of memory |
+| `report_flag_loc_prob` | 0.75 | sites localised below this are flagged, not removed |
+
+**Licence keys.** The FragPipe container needs an MSFragger and an IonQuant
+key (free for academic use, from
+<http://msfragger-upgrader.nesvilab.org/upgrader/> and
+<https://msfragger.arsci.com/ionquant/>). Store them once per user as Nextflow
+secrets; they are never written to the repository, params or logs:
+
+```bash
+# cluster, login node
+module load nextflow
+read -rs -p "MSFragger key: " K; echo; nextflow secrets set MSFRAGGER_KEY "$K"; unset K
+read -rs -p "IonQuant key: "  K; echo; nextflow secrets set IONQUANT_KEY  "$K"; unset K
+nextflow secrets list
+```
+
+Outputs on NFS under `<publish_dir>/step2/<batch>/<accession>/`:
+
+- `<search>/`: `psm.tsv`, `peptide.tsv`, `protein.tsv` (FDR-filtered),
+  `fragpipe.workflow` (the exact settings used), `search_params.tsv`, FragPipe
+  log.
+- `target_report/`: `target_sites.tsv`, `target_gene_summary.tsv`,
+  `target_report_counts.tsv`.
+
+## Stub test (no containers, no Slurm)
+
+Stub runs need the two secrets to exist; any value works.
 
 ```bash
 nextflow run main.nf -profile test -stub-run \
-    --samplesheet tests/data/stub_samplesheet.csv --publish_dir /tmp/ptm_stub --batch stub \
-    --containers_tsv tests/data/containers.tsv
+    --samplesheet tests/data/stub_samplesheet.csv --batch stub \
+    --publish_dir /tmp/ptm_stub --project_dir /tmp/ptm_stub_project \
+    --containers_tsv tests/data/containers.tsv \
+    --search_settings tests/data/stub_search_settings.tsv
 ```
 
 ## Running on another Slurm cluster
@@ -150,6 +219,9 @@ Before running elsewhere, check and adapt them to your site:
 - **Mail user:** `run_slurm.sh` sends job-end mail to the authors
   (`#SBATCH --mail-user`). Replace it with your address or remove the
   `--mail-user` and `--mail-type` lines.
+- **FragPipe licence keys:** each user needs their own MSFragger and IonQuant
+  keys stored as Nextflow secrets (see step 2). Keys are licensed to a person
+  and must not be shared.
 - **Modules and containers:** `module load nextflow singularity` assumes
   environment modules named this way; adjust to how your site provides
   Nextflow 25.10.2 and Singularity.

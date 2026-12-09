@@ -1,0 +1,19 @@
+search	name	residues	mass	add_tag	labelled_only	max_per_peptide	report	note
+common	Oxidation	M	15.994915	no	no	2	no	artefact; searched to avoid misassignment
+common	Acetyl_protein_N-term	[^	42.010565	no	no	1	yes	protein N-terminus
+common	TMT_N-term	n^	0	yes	yes	1	no	label; variable so protein N-term acetyl can compete
+common	TMT_K	K	0	yes	yes	3	no	label; variable because a modified K cannot carry a tag
+common	Acetyl	K	42.010565	no	no	2	yes
+common	Methyl	R	14.01565	no	no	2	yes	monomethyl-K is searched as Methyl_TMT
+common	Methyl_TMT	K	14.01565	yes	no	2	yes	monomethyl-K still takes a tag; without a label this is plain Methyl on K
+common	Dimethyl	KR	28.0313	no	no	2	yes
+common	Trimethyl	K	42.04695	no	no	2	yes	0.036 Da from Acetyl
+common	Deamidation	NQ	0.984016	no	no	2	yes	largely introduced in sample preparation
+phospho	Oxidation	M	15.994915	no	no	2	no	artefact; searched to avoid misassignment
+phospho	Acetyl_protein_N-term	[^	42.010565	no	no	1	yes	protein N-terminus
+phospho	TMT_N-term	n^	0	yes	yes	1	no	label
+phospho	TMT_K	K	0	yes	yes	3	no	label
+phospho	Phospho	STY	79.966331	no	no	3	yes
+phospho	Phosphoribosyl	STYHDEKRC	212.00859	no	no	1	yes	C5H9O7P; residues from FragPipe Labile_ADP-ribosylation template
+phospho	GlyGly_TMT	K	114.042927	yes	no	1	yes	ubiquitin remnant whose amine took a tag
+phospho	GlyGly	K	114.042927	no	yes	1	yes	unlabelled remnant; same mass as a double carbamidomethyl K artefact
